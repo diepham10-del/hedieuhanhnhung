@@ -1,30 +1,30 @@
-# Báo Cáo & Dự Án SmartMed - Môn Học Hệ Điều Hành Nhúng 🚀
+# Dự Án SmartMed - Môn Học Hệ Điều Hành Nhúng 🚀
 
-Kho lưu trữ này chứa toàn bộ các bài tập lớn, báo cáo lý thuyết/thực hành, và mã nguồn dự án **SmartMed (Hệ thống nhắc nhở uống thuốc thông minh)** thuộc môn học **Hệ điều hành nhúng**.
+Kho lưu trữ này chứa mã nguồn dự án **SmartMed (Hệ thống nhắc nhở uống thuốc thông minh)** thuộc môn học **Hệ điều hành nhúng**.
 
 ---
 
 ## 📂 Cấu Trúc Thư Mục Dự Án
 
-*   📁 **`SmartMed_Nop_BaoCao/`**: Thư mục bài nộp chính của dự án SmartMed (Chứa mã nguồn và các file driver đã biên dịch `.ko` chạy trên board nhúng).
-*   📁 **`code/`**: Thư mục lưu trữ mã nguồn dự án SmartMed gốc, sơ đồ phần cứng, sơ đồ kiến trúc, slide báo cáo các phiên bản và tài liệu kết thúc học phần.
-*   📁 **`bai4/` & `bai5/`**: Các ảnh chụp màn hình minh chứng kết quả thực hành bài 4 & bài 5.
-*   📄 **Các file PDF báo cáo lý thuyết/thực hành:**
-    *   `BT03-RootFS.pdf`: Báo cáo thực hành về RootFS (Root File System).
-    *   `BT04-Buildroot.pdf`: Báo cáo thực hành về Buildroot.
-    *   `BT05-Cross Compile.pdf`: Báo cáo thực hành về Biên dịch chéo (Cross Compilation).
-    *   `BT06-Application.pdf`: Báo cáo thực hành về Xây dựng Ứng dụng trên Linux Nhúng.
-    *   `BT07-DeviceDriver.pdf`: Báo cáo thực hành về Viết Device Driver cho Linux.
-    *   `BT6-HDH.docx` & `BT7-HDH.docx`: Các báo cáo chuyên đề tương ứng dưới dạng Word.
+*   📁 **`SmartMed_Nop_BaoCao/SmartMed_Nop_BaoCao/`**: Thư mục bài nộp chính của dự án SmartMed (Chứa mã nguồn và các file driver đã biên dịch `.ko` chạy trên board nhúng).
+    *   `Makefile`: File biên dịch chéo mã nguồn driver.
+    *   `load_drivers.sh`: Script tự động chèn (`insmod`) driver và cấu hình các file thiết bị trong `/dev/`.
+    *   `smart_med_app.c`: Mã nguồn ứng dụng chính nhắc nhở uống thuốc (User space).
+    *   `smart_med_app`: File chạy ứng dụng sau khi đã biên dịch.
+    *   Các driver điều khiển thiết bị:
+        *   `smart_med_buzzer.c` / `smart_med_buzzer.ko`: Điều khiển còi báo (Buzzer).
+        *   `smart_med_button.c` / `smart_med_button.ko`: Nhận tín hiệu nút bấm xác nhận từ người dùng.
+        *   `smart_med_lcd.c` / `smart_med_lcd.ko`: Hiển thị thông tin lên LCD.
+        *   `smart_med_wdt.c` / `smart_med_wdt.ko`: Module Watchdog Timer giám sát hoạt động hệ thống.
 
 ---
 
-## 🛠️ Dự Án SmartMed (Nhắc Nhở Uống Thuốc Thông Minh)
+## 🛠️ Chi Tiết Dự Án SmartMed
 
 Dự án phát triển một hệ thống nhúng tự động nhắc nhở uống thuốc theo giờ hẹn, hiển thị thông tin lên màn hình LCD, phát còi báo buzzer, và cho phép người dùng bấm nút button để xác nhận đã uống thuốc.
 
 ### 1. Các thành phần Driver (Kernel Space)
-Hệ thống sử dụng 5 device driver tùy biến (custom kernel modules):
+Hệ thống sử dụng các device driver tùy biến (custom kernel modules):
 *   `smart_med_buzzer.ko`: Driver điều khiển còi báo (Buzzer) phát tín hiệu cảnh báo.
 *   `smart_med_button.ko`: Driver đọc trạng thái nút bấm (Button) xác nhận của người dùng.
 *   `smart_med_wdt.ko`: Driver điều khiển Watchdog Timer chống treo hệ thống.
@@ -39,7 +39,7 @@ Hệ thống sử dụng 5 device driver tùy biến (custom kernel modules):
 
 ---
 
-## 🚀 Hướng Dẫn Sử Dụng & Biên Dịch (Dự Án SmartMed)
+## 🚀 Hướng Dẫn Sử Dụng & Biên Dịch
 
 ### Bước 1: Biên dịch mã nguồn (Nếu biên dịch lại)
 Để biên dịch chéo mã nguồn driver cho kiến trúc ARM (ví dụ board BeagleBone Black):
@@ -54,12 +54,6 @@ Sử dụng script `load_drivers.sh` để tự động chèn (`insmod`) các mo
 ```bash
 sh ./load_drivers.sh
 ```
-*Script sẽ tạo ra các file thiết bị:*
-*   `/dev/smart_med_buzzer`
-*   `/dev/smart_med_button`
-*   `/dev/smart_med_wdt`
-*   `/dev/smart_med_lcd`
-*   `/dev/smart_med_uart`
 
 ### Bước 3: Chạy ứng dụng nhắc nhở
 ```bash
