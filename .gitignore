@@ -1,0 +1,5 @@
+# Ignore virtual machine files
+ubuntu/
+
+# Ignore Microsoft Office temporary files
+~$*

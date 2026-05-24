@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Med – Hệ thống Nhúng Nhắc Uống Thuốc | Nhóm 07 | PTIT</title>
+    <meta name="description" content="Báo cáo kết thúc học phần Hệ điều hành nhúng - Nhóm 07 - Hệ thống nhắc uống thuốc thông minh dựa trên BeagleBone Black và Linux.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --navy: #0b132b; --navy2: #1c2541;
+            --teal: #009688; --teal-light: #00f5d4; --cyan: #38bdf8;
+            --white: #f8fafc; --gray: #94a3b8; --text: #e2e8f0;
+            --card: rgba(28,37,65,0.7); --glass: rgba(255,255,255,0.05);
+            --border: rgba(0,246,212,0.15);
+            --success: #10b981; --danger: #f43f5e; --warning: #f59e0b;
+            --code-bg: #0d1117; --radius: 14px;
+        }
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+        html,body{width:100%;height:100%;overflow:hidden;}
+        body{font-family:'Inter',sans-serif;background:var(--navy);color:var(--text);display:flex;flex-direction:column;height:100vh;}
+
+        /* NAV */
+        .nav{display:flex;align-items:center;justify-content:space-between;padding:9px 24px;
+             background:rgba(11,19,43,0.97);border-bottom:1px solid var(--border);z-index:100;flex-shrink:0;}
+        .nav-brand{display:flex;align-items:center;gap:10px;font-family:'Outfit',sans-serif;font-size:1rem;font-weight:700;color:var(--teal-light);}
+        .nav-brand .pill{background:var(--teal);color:#fff;padding:2px 10px;border-radius:100px;font-size:.72rem;font-weight:600;}
+        .nav-center{font-family:'JetBrains Mono',monospace;font-size:.85rem;color:var(--teal-light);letter-spacing:2px;}
+        .nav-right{display:flex;align-items:center;gap:10px;}
+        .nav-btn{background:var(--glass);border:1px solid var(--border);color:var(--text);padding:5px 16px;border-radius:8px;cursor:pointer;font-size:.85rem;transition:all .2s;}
+        .nav-btn:hover{background:var(--teal);color:#fff;}
+        .nav-btn:disabled{opacity:.3;cursor:not-allowed;}
+        .slide-counter{font-family:'Outfit',sans-serif;font-size:.85rem;color:var(--gray);min-width:56px;text-align:center;}
+        .slide-counter span{color:var(--teal-light);font-weight:700;}
+
+        /* SLIDES */
+        .slides-wrap{flex:1;position:relative;overflow:hidden;}
+        .slide{position:absolute;top:0;left:0;width:100%;height:100%;display:none;flex-direction:column;
+               padding:30px 48px 22px;animation:fadeIn .35s ease;}
+        .slide.active{display:flex;}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+
+        /* PROGRESS */
+        .progress{height:3px;background:rgba(255,255,255,0.05);flex-shrink:0;}
+        .progress-bar{height:100%;background:linear-gradient(90deg,var(--teal),var(--teal-light));transition:width .35s ease;}
+
+        /* BACKGROUNDS */
+        .bg-dark{background:radial-gradient(ellipse at 20% 30%,rgba(0,150,136,.08) 0%,transparent 60%),var(--navy);}
+        .bg-card{background:radial-gradient(ellipse at 80% 70%,rgba(56,189,248,.05) 0%,transparent 60%),var(--navy);}
+
+        /* HEADER */
+        .slide-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px;}
+        .slide-title{font-family:'Outfit',sans-serif;font-size:1.6rem;font-weight:700;color:var(--white);line-height:1.2;}
+        .slide-title .accent{color:var(--teal-light);}
+        .slide-title .tag{display:inline-block;background:var(--teal);color:#fff;font-size:.65rem;font-weight:600;
+                          padding:2px 9px;border-radius:100px;vertical-align:middle;margin-left:8px;}
+        .slide-num{font-family:'Outfit',sans-serif;font-size:.82rem;color:var(--teal-light);font-weight:600;
+                   background:rgba(0,246,212,.08);padding:4px 12px;border-radius:100px;border:1px solid var(--border);white-space:nowrap;}
+        .divider{height:2px;background:linear-gradient(90deg,var(--teal),transparent);margin-bottom:16px;border-radius:2px;flex-shrink:0;}
+
+        /* LAYOUTS */
+        .two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px;flex:1;min-height:0;}
+        .two-col-wide{display:grid;grid-template-columns:1.1fr .9fr;gap:20px;flex:1;min-height:0;}
+        .two-col-code{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;flex:1;min-height:0;}
+        .three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;flex:1;min-height:0;}
+        .col{display:flex;flex-direction:column;gap:12px;}
+
+        /* CARDS */
+        .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;backdrop-filter:blur(8px);}
+        .card.hl{border-color:var(--teal);}
+        .card.danger{border-color:rgba(244,63,94,.5);background:rgba(244,63,94,.06);}
+        .card.success{border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.06);}
+        .card-title{font-family:'Outfit',sans-serif;font-weight:600;font-size:.92rem;color:var(--teal-light);margin-bottom:9px;display:flex;align-items:center;gap:7px;}
+
+        /* BULLETS */
+        .bl{list-style:none;display:flex;flex-direction:column;gap:7px;}
+        .bl li{display:flex;align-items:flex-start;gap:9px;font-size:.83rem;line-height:1.5;color:var(--text);}
+        .bl li::before{content:'→';color:var(--teal-light);font-weight:700;flex-shrink:0;margin-top:1px;}
+        .bl.check li::before{content:'✓';color:var(--success);}
+        .bl.cross li::before{content:'✗';color:var(--danger);}
+        .bl.star  li::before{content:'★';color:var(--warning);}
+
+        /* FEATURE BOX */
+        .feat-box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+                  padding:18px;display:flex;flex-direction:column;gap:9px;backdrop-filter:blur(8px);
+                  transition:transform .2s,border-color .2s;}
+        .feat-box:hover{transform:translateY(-2px);border-color:var(--teal);}
+        .feat-num{font-family:'Outfit',sans-serif;font-size:2.2rem;font-weight:800;color:var(--teal-light);line-height:1;}
+        .feat-title{font-family:'Outfit',sans-serif;font-size:.95rem;font-weight:700;color:var(--white);}
+        .feat-desc{font-size:.78rem;color:var(--gray);line-height:1.5;}
+
+        /* TABLE */
+        .dt{width:100%;border-collapse:collapse;font-size:.8rem;}
+        .dt th{background:var(--teal);color:#fff;padding:9px 13px;font-family:'Outfit',sans-serif;font-weight:600;text-align:left;}
+        .dt th:first-child{border-radius:8px 0 0 0;}.dt th:last-child{border-radius:0 8px 0 0;}
+        .dt td{padding:8px 13px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--text);}
+        .dt tr:nth-child(even) td{background:rgba(255,255,255,.03);}
+        .dt tr:hover td{background:rgba(0,246,212,.05);}
+        .mono{font-family:'JetBrains Mono',monospace;font-size:.76rem;color:var(--cyan);}
+
+        /* CODE BLOCK */
+        .code-block{background:var(--code-bg);border:1px solid rgba(56,189,248,.25);border-radius:var(--radius);
+                    padding:16px 20px;font-family:'JetBrains Mono',monospace;font-size:.78rem;line-height:1.65;
+                    overflow:auto;flex:1;min-height:0;tab-size:4;}
+        .code-block .kw {color:#ff7b72;}
+        .code-block .fn {color:#d2a8ff;}
+        .code-block .st {color:#a5d6ff;}
+        .code-block .cm {color:#8b949e;}
+        .code-block .nu {color:#79c0ff;}
+        .code-block .va {color:#ffa657;}
+        .code-block .op {color:#00f5d4;}
+        .code-block .de {color:#ffa657;font-weight:700;}  /* define */
+        .code-label{font-family:'Outfit',sans-serif;font-size:.8rem;font-weight:600;color:var(--gray);
+                    margin-bottom:6px;display:flex;align-items:center;gap:6px;flex-shrink:0;}
+        .code-label .fname{color:var(--teal-light);}
+
+        /* THREAD CARD */
+        .thread-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column;flex:1;}
+        .thread-hdr{padding:11px 15px;background:linear-gradient(90deg,var(--navy2),rgba(0,150,136,.2));border-bottom:1px solid var(--border);display:flex;align-items:center;gap:9px;}
+        .thread-name{font-family:'Outfit',sans-serif;font-weight:700;font-size:.9rem;color:var(--teal-light);}
+        .thread-sub{font-size:.72rem;color:var(--gray);}
+        .thread-body{padding:13px 15px;flex:1;}
+
+        /* BADGE */
+        .badge{display:inline-block;padding:2px 9px;border-radius:100px;font-size:.7rem;font-weight:600;}
+        .bt{background:rgba(0,150,136,.2);color:var(--teal-light);border:1px solid var(--teal);}
+        .bb{background:rgba(56,189,248,.15);color:var(--cyan);border:1px solid rgba(56,189,248,.3);}
+        .br{background:rgba(244,63,94,.15);color:#f87171;border:1px solid rgba(244,63,94,.3);}
+        .bg{background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.3);}
+        .by{background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3);}
+
+        /* STATE */
+        .state-list{display:flex;flex-direction:column;gap:9px;}
+        .state-item{display:flex;align-items:flex-start;gap:12px;padding:9px 13px;background:var(--glass);border-radius:10px;border:1px solid var(--border);}
+        .state-icon{font-size:1.25rem;flex-shrink:0;}
+        .state-name{font-family:'Outfit',sans-serif;font-weight:700;font-size:.82rem;color:var(--white);}
+        .state-desc{font-size:.75rem;color:var(--gray);margin-top:2px;}
+
+        /* IMG */
+        .img-wrap{background:var(--glass);border-radius:var(--radius);border:1px solid var(--border);
+                  display:flex;align-items:center;justify-content:center;overflow:hidden;}
+        .diagram-img{width:100%;height:100%;object-fit:contain;border-radius:var(--radius);}
+
+        /* TITLE SLIDE */
+        .title-slide{background:radial-gradient(ellipse at 25% 35%,rgba(0,150,136,.18) 0%,transparent 55%),
+                     radial-gradient(ellipse at 75% 70%,rgba(56,189,248,.1) 0%,transparent 55%),var(--navy);
+                     display:flex!important;flex-direction:column;align-items:center;justify-content:center;
+                     text-align:center;padding:40px;gap:16px;}
+        .title-school{font-size:.82rem;font-weight:500;color:var(--teal-light);letter-spacing:1.5px;text-transform:uppercase;}
+        .title-subject{font-family:'Outfit',sans-serif;font-size:1rem;font-weight:600;color:var(--cyan);}
+        .title-main{font-family:'Outfit',sans-serif;font-size:2.2rem;font-weight:800;color:var(--white);line-height:1.25;
+                    max-width:900px;background:linear-gradient(135deg,#fff,var(--teal-light));
+                    -webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+        .title-meta{display:flex;gap:28px;flex-wrap:wrap;justify-content:center;margin-top:6px;}
+        .title-meta-item{display:flex;flex-direction:column;align-items:center;gap:3px;}
+        .title-meta-label{font-size:.7rem;color:var(--gray);letter-spacing:1px;text-transform:uppercase;}
+        .title-meta-val{font-family:'Outfit',sans-serif;font-weight:600;font-size:.88rem;color:var(--white);}
+        .title-team{font-size:.8rem;color:var(--gray);display:flex;gap:18px;flex-wrap:wrap;justify-content:center;}
+        .title-team span{color:var(--text);}
+
+        /* CONCLUSION */
+        .concl-slide{background:radial-gradient(ellipse at 50% 40%,rgba(0,150,136,.15) 0%,transparent 70%),var(--navy);}
+        .concl-point{display:flex;align-items:flex-start;gap:13px;padding:12px 16px;border-radius:var(--radius);border:1px solid var(--border);background:var(--glass);}
+        .concl-check{font-size:1.15rem;flex-shrink:0;}
+        .concl-text{font-size:.84rem;line-height:1.5;}
+        .concl-footer{text-align:center;padding:16px 0 0;border-top:1px solid var(--border);margin-top:14px;flex-shrink:0;}
+        .concl-thanks{font-family:'Outfit',sans-serif;font-size:1.7rem;font-weight:800;color:var(--teal-light);letter-spacing:2px;}
+        .concl-credit{font-size:.8rem;color:var(--gray);margin-top:5px;}
+
+        /* HINT */
+        .hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);
+              font-size:.68rem;color:var(--gray);display:flex;gap:9px;align-items:center;pointer-events:none;}
+        .hint kbd{background:var(--glass);border:1px solid var(--border);border-radius:4px;padding:1px 6px;font-size:.68rem;}
+
+        /* CALLOUT */
+        .callout{padding:9px 14px;border-radius:10px;font-size:.78rem;flex-shrink:0;}
+        .callout-info{background:rgba(0,150,136,.1);border:1px solid var(--teal);color:var(--text);}
+        .callout-warn{background:rgba(245,158,11,.1);border:1px solid var(--warning);color:var(--text);}
+    </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+    <div class="nav-brand">💊 Smart Med<span class="pill">Nhóm 07</span></div>
+    <div class="nav-center" id="slideTag">SLIDE 01 / 20</div>
+    <div class="nav-right">
+        <button class="nav-btn" id="btnPrev" onclick="changeSlide(-1)">◀ Trước</button>
+        <span class="slide-counter"><span id="curNum">1</span> / 20</span>
+        <button class="nav-btn" id="btnNext" onclick="changeSlide(1)">Tiếp ▶</button>
+    </div>
+</nav>
+
+<div class="slides-wrap">
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 1: TITLE                                  -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide title-slide active" id="slide-1">
+    <p class="title-school">Học viện Công nghệ Bưu chính Viễn thông &nbsp;•&nbsp; Khoa Kỹ thuật Điện tử I</p>
+    <p class="title-subject">BÁO CÁO KẾT THÚC HỌC PHẦN &nbsp;•&nbsp; HỆ ĐIỀU HÀNH NHÚNG</p>
+    <h1 class="title-main">Thiết kế và Triển khai Hệ thống Nhúng<br>Nhắc hẹn & Giám sát Uống thuốc<br>dựa trên Embedded Linux</h1>
+    <div class="title-meta">
+        <div class="title-meta-item"><span class="title-meta-label">Giảng viên</span><span class="title-meta-val">ThS. Lương Công Duẩn</span></div>
+        <div class="title-meta-item"><span class="title-meta-label">Lớp</span><span class="title-meta-val">D22DTMT01</span></div>
+        <div class="title-meta-item"><span class="title-meta-label">Nhóm</span><span class="title-meta-val">Nhóm 07</span></div>
+        <div class="title-meta-item"><span class="title-meta-label">Nền tảng</span><span class="title-meta-val">BeagleBone Black + Linux</span></div>
+    </div>
+    <div class="title-team">
+        <span>Nguyễn Tuấn Khanh (B22DCDT165)</span><span>Nguyễn Đăng Cường</span>
+        <span>Vũ Minh Chiến</span><span>Kiều Minh Phúc</span>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 2: ĐẶT VẤN ĐỀ                            -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-dark" id="slide-2">
+    <div class="slide-header"><h2 class="slide-title">Đặt vấn đề &amp; <span class="accent">Bối cảnh thực tế</span></h2><span class="slide-num">02 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col">
+        <div class="col">
+            <div class="card">
+                <div class="card-title"><span>🏥</span> Vấn đề thực tế</div>
+                <ul class="bl">
+                    <li>Bệnh nhân cao tuổi và mắc bệnh mãn tính thường quên uống thuốc đúng giờ.</li>
+                    <li>Bỏ lỡ liều thuốc ảnh hưởng nghiêm trọng đến hiệu quả điều trị.</li>
+                    <li>Thiếu thiết bị nhắc nhở thông minh, giá rẻ, hoạt động độc lập.</li>
+                </ul>
+            </div>
+            <div class="card hl">
+                <div class="card-title"><span>💡</span> Giải pháp đề xuất</div>
+                <ul class="bl">
+                    <li>Hệ thống nhúng tự động: còi báo + LCD hiển thị tên thuốc đúng giờ.</li>
+                    <li>Nút nhấn xác nhận đã uống thuốc và nhập lịch hẹn tiếp theo.</li>
+                    <li>Tự viết toàn bộ Driver từ đầu trên Embedded Linux — không dùng thư viện user-space.</li>
+                </ul>
+            </div>
+            <div class="card">
+                <div class="card-title"><span>🎯</span> Điểm nổi bật</div>
+                <ul class="bl star">
+                    <li>Platform: BeagleBone Black – AM335x – Embedded Linux</li>
+                    <li>Tự viết 4 Character Device Drivers từ zero</li>
+                    <li>3 POSIX Threads + Mutex + Hardware Watchdog</li>
+                </ul>
+            </div>
+        </div>
+        <div class="col">
+            <div class="img-wrap" style="flex:1;">
+                <img src="smart_med_device.png" class="diagram-img" alt="Smart Med Device"
+                     onerror="this.style.display='none';this.parentElement.innerHTML='<div style=\'text-align:center;padding:40px;color:var(--gray);font-size:3rem;\'>💊</div>'">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 3: MỤC TIÊU                               -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-card" id="slide-3">
+    <div class="slide-header"><h2 class="slide-title">Mục tiêu <span class="accent">kỹ thuật</span> của đề tài</h2><span class="slide-num">03 / 20</span></div>
+    <div class="divider"></div>
+    <div class="three-col">
+        <div class="feat-box">
+            <div class="feat-num">01</div>
+            <div class="feat-title">Tự phát triển Device Drivers</div>
+            <div class="feat-desc">Viết Character Device Driver cho buzzer, button, LCD I2C và WDT từ đầu. Giao tiếp trực tiếp thanh ghi GPIO1 & WDT1 của AM335x qua ioremap().</div>
+            <div style="margin-top:auto;padding-top:8px;"><span class="badge bt">Kernel-Space</span> <span class="badge bb">AM335x GPIO</span></div>
+        </div>
+        <div class="feat-box" style="border-color:var(--teal);">
+            <div class="feat-num">02</div>
+            <div class="feat-title">Nhắc hẹn & Xác nhận uống thuốc</div>
+            <div class="feat-desc">Nhận giờ hẹn và tên thuốc từ terminal. Kích hoạt còi + LCD đúng giờ. Nút nhấn tắt còi, nhập lịch tiếp trong cửa sổ 30 giây dùng select().</div>
+            <div style="margin-top:auto;padding-top:8px;"><span class="badge by">I2C LCD1602</span> <span class="badge bt">GPIO Buzzer</span></div>
+        </div>
+        <div class="feat-box">
+            <div class="feat-num">03</div>
+            <div class="feat-title">Đa luồng POSIX & Watchdog HW</div>
+            <div class="feat-desc">3 POSIX threads chạy song song, mutex bảo vệ biến dùng chung. Hardware Watchdog AM335x reset CPU khi ứng dụng bị treo.</div>
+            <div style="margin-top:auto;padding-top:8px;"><span class="badge br">pthread</span> <span class="badge bg">WDT AM335x</span></div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 4: KIẾN TRÚC TỔNG QUAN                    -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-dark" id="slide-4">
+    <div class="slide-header"><h2 class="slide-title">Kiến trúc <span class="accent">tổng quan</span> hệ thống</h2><span class="slide-num">04 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col">
+        <div class="col">
+            <div class="card">
+                <div class="card-title"><span>🔵</span> Tầng Kernel-Space</div>
+                <ul class="bl">
+                    <li>4 Character Device Drivers: button, buzzer, lcd, wdt</li>
+                    <li>Ánh xạ thanh ghi GPIO1 & WDT1 qua <code style="color:var(--cyan)">ioremap()</code></li>
+                    <li>Tạo <code style="color:var(--cyan)">/dev/smart_med_*</code> để User-space truy cập</li>
+                    <li>Đọc/ghi GPIO qua <code style="color:var(--cyan)">ioread32()</code> / <code style="color:var(--cyan)">iowrite32()</code></li>
+                </ul>
+            </div>
+            <div class="card">
+                <div class="card-title"><span>🟢</span> Tầng User-Space</div>
+                <ul class="bl">
+                    <li>smart_med_app chạy 3 POSIX threads song song</li>
+                    <li>Mở /dev/ qua <code style="color:var(--cyan)">open(), read(), write()</code> chuẩn Linux</li>
+                    <li>Logic nhắc lịch, so khớp thời gian, cập nhật LCD</li>
+                    <li>Nhận cấu hình lịch mới từ STDIN với timeout 30 giây</li>
+                </ul>
+            </div>
+        </div>
+        <div class="col">
+            <div class="img-wrap" style="flex:1;">
+                <img src="arch_diagram.png" class="diagram-img" alt="Architecture"
+                     onerror="this.parentElement.innerHTML='<div style=\'padding:30px;font-family:JetBrains Mono,monospace;font-size:.75rem;line-height:2;color:var(--text);white-space:pre\'> ╔════ KERNEL-SPACE ════╗\n ║ [button] [buzzer]   ║\n ║ [lcd]    [wdt]      ║\n ╠═════════════════════╣\n ║  USER-SPACE         ║\n ║  smart_med_app      ║\n ║ [main][btn][watchdog]║\n ╚═════════════════════╝</div>'">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 5: PHẦN CỨNG                              -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-card" id="slide-5">
+    <div class="slide-header"><h2 class="slide-title">Kết nối <span class="accent">phần cứng</span> với BeagleBone Black</h2><span class="slide-num">05 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col">
+        <div class="col">
+            <table class="dt">
+                <thead><tr><th>Ngoại vi</th><th>Chân BBB</th><th>Giao tiếp</th><th>Địa chỉ</th></tr></thead>
+                <tbody>
+                    <tr><td>Nút xác nhận 1</td><td><span class="mono">P8_11 (GPIO1_13)</span></td><td>Input Pull-up</td><td><span class="mono">bit 13</span></td></tr>
+                    <tr><td>Nút đánh thức 2</td><td><span class="mono">P8_12 (GPIO1_12)</span></td><td>Input Pull-up</td><td><span class="mono">bit 12</span></td></tr>
+                    <tr><td>Còi báo Buzzer</td><td><span class="mono">P8_16 (GPIO1_14)</span></td><td>Output Active-High</td><td><span class="mono">SETDATAOUT</span></td></tr>
+                    <tr><td>LCD1602 I2C</td><td><span class="mono">P9_19 / P9_20</span></td><td>I2C Bus 2, 0x27</td><td><span class="mono">PCF8574T</span></td></tr>
+                    <tr><td>Watchdog WDT1</td><td><span class="mono">AM335x Internal</span></td><td>0xAAAA → 0x5555</td><td><span class="mono">0x44E35000</span></td></tr>
+                </tbody>
+            </table>
+            <div class="card" style="margin-top:4px;">
+                <div class="card-title"><span>⚠️</span> Ghi chú</div>
+                <ul class="bl" style="font-size:.76rem;">
+                    <li>GPIO1 base: <span class="mono">0x4804C000</span></li>
+                    <li>LCD nhận gói <strong>32 byte</strong> (2 dòng × 16 ký tự)</li>
+                    <li>WDT magic words: <span class="mono">0xAAAA → 0x5555</span></li>
+                </ul>
+            </div>
+        </div>
+        <div class="col">
+            <div class="img-wrap" style="flex:1;">
+                <img src="hardware_diagram.png" class="diagram-img" alt="Hardware Diagram"
+                     onerror="this.parentElement.innerHTML='<div style=\'padding:20px;text-align:center;color:var(--gray);font-size:2rem;\'>🔌</div>'">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 6: KHÁI NIỆM DRIVER                       -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-dark" id="slide-6">
+    <div class="slide-header"><h2 class="slide-title">Thiết kế <span class="accent">Character Device Driver</span> ở Kernel-Space</h2><span class="slide-num">06 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col">
+        <div class="col">
+            <div class="card hl">
+                <div class="card-title"><span>⚙️</span> Character Device Driver là gì?</div>
+                <ul class="bl">
+                    <li>Xử lý dữ liệu dạng luồng byte — phù hợp nút nhấn, còi, LCD.</li>
+                    <li>Đăng ký với OS bằng <code style="color:var(--cyan)">register_chrdev()</code> → cấp major number động.</li>
+                    <li>Cung cấp bảng <code style="color:var(--cyan)">file_operations</code> điều hướng open/read/write.</li>
+                    <li>Ánh xạ vùng nhớ thanh ghi phần cứng bằng <code style="color:var(--cyan)">ioremap()</code>.</li>
+                </ul>
+            </div>
+            <div class="card">
+                <div class="card-title"><span>🔑</span> 4 Drivers phát triển</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+                    <div style="padding:7px 11px;background:var(--glass);border-radius:8px;border:1px solid var(--border);">
+                        <div style="color:var(--teal-light);font-weight:700;font-size:.78rem;">smart_med_button.ko</div>
+                        <div style="color:var(--gray);font-size:.72rem;">GPIO1 Input – P8_11/P8_12</div>
+                    </div>
+                    <div style="padding:7px 11px;background:var(--glass);border-radius:8px;border:1px solid var(--border);">
+                        <div style="color:var(--teal-light);font-weight:700;font-size:.78rem;">smart_med_buzzer.ko</div>
+                        <div style="color:var(--gray);font-size:.72rem;">GPIO1 Output – P8_16</div>
+                    </div>
+                    <div style="padding:7px 11px;background:var(--glass);border-radius:8px;border:1px solid var(--border);">
+                        <div style="color:var(--teal-light);font-weight:700;font-size:.78rem;">smart_med_lcd.ko</div>
+                        <div style="color:var(--gray);font-size:.72rem;">I2C Bus 2 – PCF8574T 0x27</div>
+                    </div>
+                    <div style="padding:7px 11px;background:var(--glass);border-radius:8px;border:1px solid var(--border);">
+                        <div style="color:var(--teal-light);font-weight:700;font-size:.78rem;">smart_med_wdt.ko</div>
+                        <div style="color:var(--gray);font-size:.72rem;">WDT1 AM335x – 0x44E35000</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card">
+                <div class="card-title"><span>🔄</span> Trao đổi dữ liệu an toàn Kernel ↔ User</div>
+                <ul class="bl">
+                    <li>Linux phân tách hoàn toàn vùng nhớ hai tầng.</li>
+                    <li><code style="color:var(--cyan)">copy_from_user()</code>: App gửi lệnh bật/tắt còi, chuỗi LCD xuống kernel.</li>
+                    <li><code style="color:var(--cyan)">copy_to_user()</code>: Driver trả trạng thái nút bấm về app.</li>
+                    <li>Truy cập thanh ghi qua <code style="color:var(--cyan)">ioread32()</code> / <code style="color:var(--cyan)">iowrite32()</code>.</li>
+                </ul>
+            </div>
+            <div class="card">
+                <div class="card-title"><span>📋</span> Luồng đăng ký driver</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:.75rem;color:var(--text);line-height:2;">
+                    module_init() → register_chrdev() → ioremap()<br>
+                    → cấu hình GPIO_OE / WDT registers<br>
+                    → trả về 0 (OK) / mã lỗi âm<br>
+                    → Script: mknod /dev/smart_med_* c [major] 0
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 7: BUTTON & BUZZER MÔ TẢ                  -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-card" id="slide-7">
+    <div class="slide-header"><h2 class="slide-title">Driver <span class="accent">Button</span> &amp; <span class="accent">Buzzer</span> — Mô tả</h2><span class="slide-num">07 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col">
+        <div class="col">
+            <div class="card hl">
+                <div class="card-title"><span>🔘</span> smart_med_button.ko</div>
+                <ul class="bl">
+                    <li>Ánh xạ GPIO1 base <span class="mono">0x4804C000</span> bằng ioremap().</li>
+                    <li>P8_11 (bit 13) & P8_12 (bit 12) ← Input: ghi 1 vào <span class="mono">GPIO_OE</span>.</li>
+                    <li>Hàm <span class="mono">btn_read()</span> đọc toàn bộ <span class="mono">GPIO_DATAIN</span>, trả 2 byte qua copy_to_user().</li>
+                    <li>Phát hiện nút nhấn khi bit = <strong>0</strong> (nối đất).</li>
+                </ul>
+            </div>
+            <div class="card">
+                <div class="card-title"><span>📋</span> Thanh ghi Button</div>
+                <table class="dt"><tr><th>Thanh ghi</th><th>Offset</th><th>Mục đích</th></tr>
+                    <tr><td>GPIO_OE</td><td class="mono">+0x134</td><td>Hướng chân (1=Input)</td></tr>
+                    <tr><td>GPIO_DATAIN</td><td class="mono">+0x138</td><td>Đọc mức logic</td></tr></table>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card hl">
+                <div class="card-title"><span>🔔</span> smart_med_buzzer.ko</div>
+                <ul class="bl">
+                    <li>P8_16 (GPIO1_14) ← Output: xóa bit 14 trong <span class="mono">GPIO_OE</span>.</li>
+                    <li>Nhận lệnh <span class="mono">'1'</span> (Bật) hoặc <span class="mono">'0'</span> (Tắt) từ User-space qua copy_from_user().</li>
+                    <li>Bật còi: ghi <span class="mono">(1&lt;&lt;14)</span> vào <span class="mono">GPIO_SETDATAOUT</span> → pin lên 3.3V.</li>
+                    <li>Tắt còi: ghi <span class="mono">(1&lt;&lt;14)</span> vào <span class="mono">GPIO_CLEARDATAOUT</span> → pin về 0V.</li>
+                </ul>
+            </div>
+            <div class="card">
+                <div class="card-title"><span>📋</span> Thanh ghi Buzzer</div>
+                <table class="dt"><tr><th>Thanh ghi</th><th>Offset</th><th>Mục đích</th></tr>
+                    <tr><td>GPIO_SETDATAOUT</td><td class="mono">+0x194</td><td>Set pin → HIGH 3.3V</td></tr>
+                    <tr><td>GPIO_CLEARDATAOUT</td><td class="mono">+0x190</td><td>Clear pin → LOW 0V</td></tr></table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 8: CODE — btn_read() + btn_init()          -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-dark" id="slide-8">
+    <div class="slide-header"><h2 class="slide-title">Mã nguồn <span class="accent">btn_read()</span> &amp; <span class="accent">btn_init()</span><span class="tag">smart_med_button.c</span></h2><span class="slide-num">08 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col">
+        <div class="col">
+            <div class="code-label">📖 <span class="fname">btn_read()</span> — Đọc trạng thái nút từ thanh ghi GPIO_DATAIN</div>
+            <div class="code-block" style="flex:1;">
+<span class="kw">static</span> <span class="st">ssize_t</span> <span class="fn">btn_read</span>(<span class="st">struct file</span> *filep,
+           <span class="kw">char</span> <span class="st">__user</span> *buf, <span class="st">size_t</span> len, <span class="st">loff_t</span> *off) {
+    <span class="kw">uint32_t</span> <span class="va">reg_val</span>;
+    <span class="kw">char</span> <span class="va">status</span>[<span class="nu">2</span>];
+
+    <span class="cm">// Đọc toàn bộ thanh ghi DATAIN của GPIO1</span>
+    <span class="va">reg_val</span> = <span class="fn">ioread32</span>(<span class="va">btn_base</span> + <span class="op">GPIO_DATAIN</span>);
+
+    <span class="cm">// bit=0 → đang nhấn (nối GND), bit=1 → đang thả</span>
+    <span class="va">status</span>[<span class="nu">0</span>] = (<span class="va">reg_val</span> &amp; (<span class="nu">1</span> &lt;&lt; <span class="nu">13</span>)) ? <span class="op">'1'</span> : <span class="op">'0'</span>; <span class="cm">// Nút 1 P8_11</span>
+    <span class="va">status</span>[<span class="nu">1</span>] = (<span class="va">reg_val</span> &amp; (<span class="nu">1</span> &lt;&lt; <span class="nu">12</span>)) ? <span class="op">'1'</span> : <span class="op">'0'</span>; <span class="cm">// Nút 2 P8_12</span>
+
+    <span class="cm">// Sao chép 2 byte về User-space</span>
+    <span class="kw">if</span> (<span class="fn">copy_to_user</span>(buf, <span class="va">status</span>, <span class="nu">2</span>)) <span class="kw">return</span> <span class="op">-EFAULT</span>;
+    <span class="kw">return</span> <span class="nu">2</span>;
+}</div>
+        </div>
+        <div class="col">
+            <div class="code-label">🔧 <span class="fname">btn_init()</span> — Đăng ký driver và cấu hình GPIO Input</div>
+            <div class="code-block" style="flex:1;">
+<span class="kw">static int</span> <span class="fn">__init</span> <span class="fn">btn_init</span>(<span class="kw">void</span>) {
+    <span class="kw">uint32_t</span> <span class="va">reg_val</span>;
+
+    <span class="cm">// 1. Đăng ký Character Device, lấy major number</span>
+    <span class="va">btn_major</span> = <span class="fn">register_chrdev</span>(<span class="nu">0</span>, <span class="op">"smart_med_button"</span>, &amp;<span class="va">fops</span>);
+    <span class="kw">if</span> (<span class="va">btn_major</span> &lt; <span class="nu">0</span>) <span class="kw">return</span> <span class="va">btn_major</span>;
+
+    <span class="cm">// 2. Ánh xạ địa chỉ GPIO1 vào không gian kernel</span>
+    <span class="va">btn_base</span> = <span class="fn">ioremap</span>(<span class="op">GPIO1_BASE</span>, <span class="nu">0x1000</span>);
+    <span class="kw">if</span> (!<span class="va">btn_base</span>) <span class="kw">return</span> <span class="op">-ENOMEM</span>;
+
+    <span class="cm">// 3. Set bit 12 và 13 trong GPIO_OE = 1 → Input</span>
+    <span class="va">reg_val</span> = <span class="fn">ioread32</span>(<span class="va">btn_base</span> + <span class="op">GPIO_OE</span>);
+    <span class="va">reg_val</span> |= (<span class="nu">1</span> &lt;&lt; <span class="nu">12</span>) | (<span class="nu">1</span> &lt;&lt; <span class="nu">13</span>);
+    <span class="fn">iowrite32</span>(<span class="va">reg_val</span>, <span class="va">btn_base</span> + <span class="op">GPIO_OE</span>);
+
+    <span class="fn">printk</span>(<span class="op">KERN_INFO</span> <span class="op">"BUTTON: Major = %d\n"</span>, <span class="va">btn_major</span>);
+    <span class="kw">return</span> <span class="nu">0</span>;
+}</div>
+            <div class="callout callout-info" style="font-size:.76rem;margin-top:0;">
+                <strong style="color:var(--teal-light)">Lưu ý:</strong> GPIO_OE = 1 → Input, = 0 → Output. Button set bit 12,13 lên 1. Buzzer xóa bit 14 về 0.
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 9: CODE — buz_write() + buz_init()         -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-card" id="slide-9">
+    <div class="slide-header"><h2 class="slide-title">Mã nguồn <span class="accent">buz_write()</span> &amp; <span class="accent">buz_init()</span><span class="tag">smart_med_buzzer.c</span></h2><span class="slide-num">09 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col">
+        <div class="col">
+            <div class="code-label">🔔 <span class="fname">buz_write()</span> — Bật/tắt còi qua thanh ghi GPIO</div>
+            <div class="code-block" style="flex:1;">
+<span class="kw">static</span> <span class="st">ssize_t</span> <span class="fn">buz_write</span>(<span class="st">struct file</span> *filep,
+           <span class="kw">const char</span> <span class="st">__user</span> *buf,
+           <span class="st">size_t</span> len, <span class="st">loff_t</span> *off) {
+    <span class="kw">char</span> <span class="va">user_cmd</span>;
+
+    <span class="cm">// Sao chép 1 byte lệnh từ User-space</span>
+    <span class="kw">if</span> (<span class="fn">copy_from_user</span>(&amp;<span class="va">user_cmd</span>, buf, <span class="nu">1</span>))
+        <span class="kw">return</span> <span class="op">-EFAULT</span>;
+
+    <span class="kw">if</span> (<span class="va">user_cmd</span> == <span class="op">'1'</span>) {
+        <span class="cm">// BẬT: Đưa P8_16 lên 3.3V</span>
+        <span class="fn">iowrite32</span>((<span class="nu">1</span> &lt;&lt; <span class="nu">14</span>), <span class="va">buz_base</span> + <span class="op">GPIO_SETDATAOUT</span>);
+        <span class="fn">printk</span>(<span class="op">KERN_INFO</span> <span class="op">"BUZZER: Da bat coi!\n"</span>);
+    }
+    <span class="kw">else if</span> (<span class="va">user_cmd</span> == <span class="op">'0'</span>) {
+        <span class="cm">// TẮT: Kéo P8_16 về 0V</span>
+        <span class="fn">iowrite32</span>((<span class="nu">1</span> &lt;&lt; <span class="nu">14</span>), <span class="va">buz_base</span> + <span class="op">GPIO_CLEARDATAOUT</span>);
+        <span class="fn">printk</span>(<span class="op">KERN_INFO</span> <span class="op">"BUZZER: Da tat coi!\n"</span>);
+    }
+    <span class="kw">return</span> len;
+}</div>
+        </div>
+        <div class="col">
+            <div class="code-label">🔧 <span class="fname">buz_init()</span> — Cấu hình GPIO Output và đăng ký driver</div>
+            <div class="code-block" style="flex:1;">
+<span class="kw">static int</span> <span class="fn">__init</span> <span class="fn">buz_init</span>(<span class="kw">void</span>) {
+    <span class="kw">uint32_t</span> <span class="va">reg_val</span>;
+
+    <span class="cm">// 1. Đăng ký với tên "smart_med_buzzer"</span>
+    <span class="va">buz_major</span> = <span class="fn">register_chrdev</span>(<span class="nu">0</span>, <span class="op">"smart_med_buzzer"</span>, &amp;<span class="va">fops</span>);
+    <span class="kw">if</span> (<span class="va">buz_major</span> &lt; <span class="nu">0</span>) <span class="kw">return</span> <span class="va">buz_major</span>;
+
+    <span class="cm">// 2. Ánh xạ địa chỉ GPIO1</span>
+    <span class="va">buz_base</span> = <span class="fn">ioremap</span>(<span class="op">GPIO1_BASE</span>, <span class="nu">0x1000</span>);
+    <span class="kw">if</span> (!<span class="va">buz_base</span>) <span class="kw">return</span> <span class="op">-ENOMEM</span>;
+
+    <span class="cm">// 3. Xóa bit 14 trong GPIO_OE = 0 → Output</span>
+    <span class="va">reg_val</span> = <span class="fn">ioread32</span>(<span class="va">buz_base</span> + <span class="op">GPIO_OE</span>);
+    <span class="va">reg_val</span> &amp;= ~(<span class="nu">1</span> &lt;&lt; <span class="nu">14</span>);  <span class="cm">// Bit AND đảo</span>
+    <span class="fn">iowrite32</span>(<span class="va">reg_val</span>, <span class="va">buz_base</span> + <span class="op">GPIO_OE</span>);
+
+    <span class="fn">printk</span>(<span class="op">KERN_INFO</span> <span class="op">"BUZZER: Major = %d\n"</span>, <span class="va">buz_major</span>);
+    <span class="kw">return</span> <span class="nu">0</span>;
+}</div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 10: LCD & WDT MÔ TẢ                       -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-dark" id="slide-10">
+    <div class="slide-header"><h2 class="slide-title">Driver <span class="accent">LCD I2C</span> &amp; <span class="accent">Watchdog</span> — Mô tả</h2><span class="slide-num">10 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col">
+        <div class="col">
+            <div class="card hl">
+                <div class="card-title"><span>🖥️</span> smart_med_lcd.ko (LCD1602 I2C)</div>
+                <ul class="bl">
+                    <li>Dùng <span class="mono">i2c_get_adapter(2)</span> lấy I2C Bus số 2 của BBB.</li>
+                    <li>Tạo client PCF8574T tại địa chỉ <span class="mono">0x27</span> bằng <span class="mono">i2c_new_client_device()</span>.</li>
+                    <li>Nhận gói <strong>32 byte</strong> từ User-space (2 dòng × 16 ký tự).</li>
+                    <li>Xóa màn hình → in dòng 1 (byte 0-15) → in dòng 2 (byte 16-31).</li>
+                    <li>Chuỗi hàm: lcd_write → lcd_send → lcd_write4 → lcd_pulse → lcd_i2c_write → i2c_master_send.</li>
+                </ul>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card hl">
+                <div class="card-title"><span>🐕</span> smart_med_wdt.ko (Hardware WDT)</div>
+                <ul class="bl">
+                    <li>Ánh xạ WDT1 AM335x tại <span class="mono">0x44E35000</span> bằng ioremap().</li>
+                    <li>User-space ghi bất kỳ → driver thực hiện chuỗi <span class="mono">0xAAAA → 0x5555</span> vào <span class="mono">WDT_WSPR</span>.</li>
+                    <li>Nếu ứng dụng bị treo, WDT1 kích hoạt <strong>reset nóng toàn CPU</strong>.</li>
+                    <li>Cơ chế safety tối cao — thiết bị y tế không bao giờ bị đứng vĩnh viễn.</li>
+                </ul>
+            </div>
+            <div class="card">
+                <div class="card-title"><span>🔗</span> Chuỗi gọi hàm LCD</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:.73rem;color:var(--text);line-height:1.9;">
+                    lcd_write() &nbsp;← User gọi write()<br>
+                    &nbsp;↓ lcd_clear() + lcd_set_cursor()<br>
+                    &nbsp;↓ lcd_print() → lcd_data(byte)<br>
+                    &nbsp;↓ lcd_send(val, mode) → 4-bit split<br>
+                    &nbsp;↓ lcd_write4() → lcd_pulse() → lcd_i2c_write()<br>
+                    &nbsp;↓ i2c_master_send(client, data, 1)
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 11: CODE — lcd_write() + lcd_send/pulse    -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-card" id="slide-11">
+    <div class="slide-header"><h2 class="slide-title">Mã nguồn <span class="accent">lcd_write()</span> &amp; giao thức <span class="accent">4-bit I2C</span><span class="tag">smart_med_lcd.c</span></h2><span class="slide-num">11 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col">
+        <div class="col">
+            <div class="code-label">🖥️ <span class="fname">lcd_write()</span> — Nhận 32 byte từ User, hiển thị 2 dòng</div>
+            <div class="code-block" style="flex:1;">
+<span class="kw">static</span> <span class="st">ssize_t</span> <span class="fn">lcd_write</span>(<span class="st">struct file</span> *filep,
+           <span class="kw">const char</span> <span class="st">__user</span> *buf,
+           <span class="st">size_t</span> len, <span class="st">loff_t</span> *off) {
+    <span class="kw">char</span> <span class="va">kbuf</span>[<span class="nu">33</span>];
+    <span class="st">size_t</span> <span class="va">copy_len</span> = (len &gt; <span class="nu">32</span>) ? <span class="nu">32</span> : len;
+
+    <span class="kw">if</span> (<span class="fn">copy_from_user</span>(<span class="va">kbuf</span>, buf, <span class="va">copy_len</span>))
+        <span class="kw">return</span> <span class="op">-EFAULT</span>;
+    <span class="va">kbuf</span>[<span class="va">copy_len</span>] = <span class="op">'\0'</span>;
+
+    <span class="fn">lcd_clear</span>();            <span class="cm">// Gửi lệnh 0x01 xóa màn hình</span>
+
+    <span class="fn">lcd_set_cursor</span>(<span class="nu">0</span>, <span class="nu">0</span>);  <span class="cm">// Đặt con trỏ dòng 1, cột 0</span>
+    <span class="fn">lcd_print</span>(<span class="va">kbuf</span>);       <span class="cm">// In tối đa 16 ký tự dòng 1</span>
+
+    <span class="kw">if</span> (<span class="va">copy_len</span> &gt; <span class="nu">16</span>) {
+        <span class="fn">lcd_set_cursor</span>(<span class="nu">1</span>, <span class="nu">0</span>);    <span class="cm">// Dòng 2, cột 0</span>
+        <span class="fn">lcd_print</span>(<span class="va">kbuf</span> + <span class="nu">16</span>);   <span class="cm">// In 16 ký tự dòng 2</span>
+    }
+    <span class="kw">return</span> len;
+}</div>
+        </div>
+        <div class="col">
+            <div class="code-label">🔗 Giao thức 4-bit: <span class="fname">lcd_send()</span>, <span class="fname">lcd_pulse()</span>, <span class="fname">lcd_i2c_write()</span></div>
+            <div class="code-block" style="flex:1;">
+<span class="cm">// Ghi 1 byte qua I2C đến PCF8574T</span>
+<span class="kw">static int</span> <span class="fn">lcd_i2c_write</span>(<span class="kw">unsigned char</span> data) {
+    <span class="kw">int</span> ret = <span class="fn">i2c_master_send</span>(<span class="va">lcd_client</span>, &amp;data, <span class="nu">1</span>);
+    <span class="fn">udelay</span>(<span class="nu">1000</span>);
+    <span class="kw">return</span> (ret != <span class="nu">1</span>) ? <span class="op">-EIO</span> : <span class="nu">0</span>;
+}
+
+<span class="cm">// Tạo xung EN: data|EN → data&amp;~EN (clock 1 lệnh)</span>
+<span class="kw">static void</span> <span class="fn">lcd_pulse</span>(<span class="kw">unsigned char</span> data) {
+    <span class="fn">lcd_i2c_write</span>(data | <span class="op">LCD_EN</span> | <span class="op">LCD_BL</span>);  <span class="cm">// EN=1</span>
+    <span class="fn">udelay</span>(<span class="nu">1000</span>);
+    <span class="fn">lcd_i2c_write</span>((data &amp; ~<span class="op">LCD_EN</span>) | <span class="op">LCD_BL</span>); <span class="cm">// EN=0</span>
+    <span class="fn">udelay</span>(<span class="nu">1000</span>);
+}
+
+<span class="cm">// Gửi 1 byte dưới dạng 2 nibble 4-bit (High rồi Low)</span>
+<span class="kw">static void</span> <span class="fn">lcd_send</span>(<span class="kw">unsigned char</span> value, <span class="kw">unsigned char</span> mode) {
+    <span class="kw">unsigned char</span> high = value &amp; <span class="nu">0xF0</span>;
+    <span class="kw">unsigned char</span> low  = (value &lt;&lt; <span class="nu">4</span>) &amp; <span class="nu">0xF0</span>;
+    <span class="fn">lcd_write4</span>(high | mode);  <span class="cm">// Nibble cao</span>
+    <span class="fn">lcd_write4</span>(low  | mode);  <span class="cm">// Nibble thấp</span>
+}
+
+<span class="cm">// lcd_cmd(0x01)=xóa màn hình, mode=0(command)/LCD_RS(data)</span></div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 12: CODE — wdt_write() + wdt_init()        -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-dark" id="slide-12">
+    <div class="slide-header"><h2 class="slide-title">Mã nguồn <span class="accent">wdt_write()</span> &amp; <span class="accent">wdt_init()</span><span class="tag">smart_med_wdt.c</span></h2><span class="slide-num">12 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col-code">
+        <div class="col">
+            <div class="code-label">🐕 <span class="fname">wdt_write()</span> — "Đá chó": Reset bộ đếm WDT1 bằng magic words</div>
+            <div class="code-block" style="flex:none;height:auto;">
+<span class="cm">/* App ghi bất kỳ 1 byte vào /dev/smart_med_wdt
+   → Driver thực hiện chuỗi reset watchdog bắt buộc */</span>
+<span class="kw">static</span> <span class="st">ssize_t</span> <span class="fn">wdt_write</span>(<span class="st">struct file</span> *filep,
+           <span class="kw">const char</span> <span class="st">__user</span> *buf,
+           <span class="st">size_t</span> len, <span class="st">loff_t</span> *off) {
+
+    <span class="cm">// Quy trình bắt buộc của AM335x để reset WDT1:</span>
+    <span class="cm">// 1. Ghi 0xAAAA vào thanh ghi WDT_WSPR (Service Register)</span>
+    <span class="fn">iowrite32</span>(<span class="nu">0xAAAA</span>, <span class="va">wdt_base</span> + <span class="op">WDT_WSPR</span>);
+
+    <span class="cm">// 2. Ghi 0x5555 — chuỗi phải đúng thứ tự, không thiếu bước!</span>
+    <span class="fn">iowrite32</span>(<span class="nu">0x5555</span>, <span class="va">wdt_base</span> + <span class="op">WDT_WSPR</span>);
+
+    <span class="fn">printk</span>(<span class="op">KERN_INFO</span> <span class="op">"WATCHDOG: Da da cho (Kicked)!\n"</span>);
+    <span class="kw">return</span> len;
+}</div>
+
+            <div class="code-label" style="margin-top:12px;">🔧 <span class="fname">wdt_init()</span> — Ánh xạ WDT1 và đăng ký driver</div>
+            <div class="code-block" style="flex:none;height:auto;">
+<span class="kw">static int</span> <span class="fn">__init</span> <span class="fn">wdt_init</span>(<span class="kw">void</span>) {
+    <span class="va">wdt_major</span> = <span class="fn">register_chrdev</span>(<span class="nu">0</span>, <span class="op">"smart_med_wdt"</span>, &amp;<span class="va">fops</span>);
+    <span class="kw">if</span> (<span class="va">wdt_major</span> &lt; <span class="nu">0</span>) <span class="kw">return</span> <span class="va">wdt_major</span>;
+
+    <span class="cm">// Ánh xạ WDT1 tại 0x44E35000 (định nghĩa trong am335x_regs.h)</span>
+    <span class="va">wdt_base</span> = <span class="fn">ioremap</span>(<span class="op">WDT1_BASE</span>, <span class="nu">0x1000</span>);
+    <span class="kw">if</span> (!<span class="va">wdt_base</span>) <span class="kw">return</span> <span class="op">-ENOMEM</span>;
+
+    <span class="fn">printk</span>(<span class="op">KERN_INFO</span> <span class="op">"WATCHDOG: Major = %d\n"</span>, <span class="va">wdt_major</span>);
+    <span class="kw">return</span> <span class="nu">0</span>;
+}</div>
+        </div>
+        <div class="col">
+            <div class="card" style="margin-bottom:12px;">
+                <div class="card-title"><span>⚠️</span> Tại sao cần 2 magic words?</div>
+                <ul class="bl">
+                    <li>AM335x yêu cầu chuỗi bảo vệ <span class="mono">0xAAAA → 0x5555</span> để tránh vô tình reset WDT do lỗi phần mềm.</li>
+                    <li>Nếu thiếu một bước hoặc sai thứ tự → WDT <strong>không được reset</strong>, bộ đếm tiếp tục đếm.</li>
+                    <li>Khi bộ đếm về 0 → CPU hardware reset toàn bộ.</li>
+                </ul>
+            </div>
+            <div class="card">
+                <div class="card-title"><span>⏱️</span> Luồng thời gian watchdog</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:.76rem;color:var(--text);line-height:2;">
+                    watchdog_task() &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [Thread riêng]<br>
+                    &nbsp;&nbsp;while(1) {<br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;watchdog_kick();  ← write(fd_wdt,"W",1)<br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;sleep(5);         ← Mỗi 5 giây đá 1 lần<br>
+                    &nbsp;&nbsp;}
+                </div>
+            </div>
+            <div class="callout callout-warn" style="font-size:.76rem;">
+                <strong>Kịch bản nguy hiểm:</strong> Main Thread bị block <span class="mono">read(STDIN)</span>. Nếu watchdog_task không tồn tại → WDT không được đá → CPU reset sau timeout. Đây là lý do cần thread riêng cho watchdog.
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 13: ĐA LUỒNG MÔ TẢ                        -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-card" id="slide-13">
+    <div class="slide-header"><h2 class="slide-title">Kiến trúc phần mềm <span class="accent">đa luồng POSIX</span></h2><span class="slide-num">13 / 20</span></div>
+    <div class="divider"></div>
+    <div class="three-col">
+        <div class="thread-card">
+            <div class="thread-hdr"><span style="font-size:1.2rem;">🕐</span><div><div class="thread-name">Main Thread</div><div class="thread-sub">Quản lý lịch hẹn</div></div></div>
+            <div class="thread-body">
+                <ul class="bl" style="font-size:.78rem;">
+                    <li>Tăng đồng hồ mô phỏng qua increase_time()</li>
+                    <li>So sánh giờ với alarm → bật còi + LCD</li>
+                    <li>Nhập lịch mới qua STDIN, timeout 30s select()</li>
+                    <li>Cập nhật LCD trạng thái mỗi giây</li>
+                </ul>
+            </div>
+        </div>
+        <div class="thread-card" style="border-color:var(--teal);">
+            <div class="thread-hdr" style="background:linear-gradient(90deg,rgba(0,150,136,.3),rgba(0,150,136,.1));"><span style="font-size:1.2rem;">👆</span><div><div class="thread-name">button_task</div><div class="thread-sub">Xác nhận uống thuốc</div></div></div>
+            <div class="thread-body">
+                <ul class="bl" style="font-size:.78rem;">
+                    <li>Lặp mỗi <strong>100ms</strong> đọc /dev/smart_med_button</li>
+                    <li>Còi reo + nút 1 bấm → tắt còi, confirmed=1</li>
+                    <li>LCD → "DA UONG THUOC / CAM ON"</li>
+                    <li>Nút 2: system_paused=0, khởi chạy lại</li>
+                </ul>
+            </div>
+        </div>
+        <div class="thread-card">
+            <div class="thread-hdr"><span style="font-size:1.2rem;">🐕</span><div><div class="thread-name">watchdog_task</div><div class="thread-sub">Giám sát hệ thống</div></div></div>
+            <div class="thread-body">
+                <ul class="bl" style="font-size:.78rem;">
+                    <li>Gọi watchdog_kick() mỗi <strong>5 giây</strong></li>
+                    <li>Ghi vào /dev/smart_med_wdt → reset bộ đếm</li>
+                    <li>Độc lập — kể cả Main Thread bị block STDIN</li>
+                    <li>Bảo đảm WDT không bao giờ timeout</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div style="margin-top:12px;padding:9px 15px;background:rgba(0,150,136,.1);border:1px solid var(--teal);border-radius:10px;font-size:.77rem;flex-shrink:0;">
+        <strong style="color:var(--teal-light)">📌 Biến dùng chung được bảo vệ bằng Mutex:</strong> &nbsp;
+        <span class="mono">is_ringing</span>, <span class="mono">confirmed</span>, <span class="mono">request_next_schedule</span>, <span class="mono">system_paused</span>
+        &nbsp;← <span class="mono">pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER</span>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 14: CODE — button_task() + watchdog_task() -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-dark" id="slide-14">
+    <div class="slide-header"><h2 class="slide-title">Mã nguồn <span class="accent">button_task()</span> &amp; <span class="accent">watchdog_task()</span><span class="tag">smart_med_app.c</span></h2><span class="slide-num">14 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col">
+        <div class="col">
+            <div class="code-label">👆 <span class="fname">button_task()</span> — Thread đọc nút nhấn mỗi 100ms</div>
+            <div class="code-block" style="flex:1;">
+<span class="kw">void</span>* <span class="fn">button_task</span>(<span class="kw">void</span>* arg) {
+    <span class="kw">while</span> (<span class="nu">1</span>) {
+        <span class="kw">if</span> (<span class="fn">button_pressed</span>()) {
+            <span class="fn">pthread_mutex_lock</span>(&amp;<span class="va">lock</span>);
+
+            <span class="kw">if</span> (<span class="va">is_ringing</span> == <span class="nu">1</span>) {
+                <span class="cm">// Còi đang reo → xác nhận uống thuốc</span>
+                <span class="fn">buzzer_off</span>();
+                <span class="va">is_ringing</span> = <span class="nu">0</span>;
+                <span class="va">confirmed</span> = <span class="nu">1</span>;
+                <span class="va">request_next_schedule</span> = <span class="nu">1</span>;
+                <span class="fn">lcd_show</span>(<span class="op">"DA UONG THUOC"</span>, <span class="op">"CAM ON"</span>);
+            }
+            <span class="kw">else if</span> (<span class="va">system_paused</span> == <span class="nu">1</span>
+                     &amp;&amp; <span class="va">input_active</span> == <span class="nu">0</span>) {
+                <span class="cm">// Hệ thống đang tạm dừng → đánh thức</span>
+                <span class="va">system_paused</span> = <span class="nu">0</span>;
+                <span class="va">request_next_schedule</span> = <span class="nu">1</span>;
+                <span class="fn">lcd_show</span>(<span class="op">"TIEP TUC"</span>, <span class="op">"NHAP LICH HEN"</span>);
+            }
+
+            <span class="fn">pthread_mutex_unlock</span>(&amp;<span class="va">lock</span>);
+            <span class="fn">sleep</span>(<span class="nu">1</span>);  <span class="cm">// Chống dội phím</span>
+        }
+        <span class="fn">usleep</span>(<span class="nu">100000</span>);  <span class="cm">// Lặp mỗi 100ms</span>
+    }
+    <span class="kw">return</span> <span class="op">NULL</span>;
+}</div>
+        </div>
+        <div class="col">
+            <div class="code-label">🐕 <span class="fname">watchdog_task()</span> + <span class="fname">button_pressed()</span></div>
+            <div class="code-block" style="flex:1;">
+<span class="cm">/* Thread watchdog: đá chó mỗi 5 giây */</span>
+<span class="kw">void</span>* <span class="fn">watchdog_task</span>(<span class="kw">void</span>* arg) {
+    <span class="kw">while</span> (<span class="nu">1</span>) {
+        <span class="fn">watchdog_kick</span>();  <span class="cm">// write(fd_wdt, "W", 1)</span>
+        <span class="fn">sleep</span>(<span class="nu">5</span>);
+    }
+    <span class="kw">return</span> <span class="op">NULL</span>;
+}
+
+<span class="cm">/* Hàm tiện ích: đọc trạng thái nút nhấn 1 (P8_11)
+   Trả về 1 nếu đang nhấn (bit = '0'), 0 nếu không */</span>
+<span class="kw">int</span> <span class="fn">button_pressed</span>(<span class="kw">void</span>) {
+    <span class="kw">char</span> <span class="va">status</span>[<span class="nu">3</span>];
+
+    <span class="fn">lseek</span>(<span class="va">fd_button</span>, <span class="nu">0</span>, <span class="op">SEEK_SET</span>);
+    <span class="kw">if</span> (<span class="fn">read</span>(<span class="va">fd_button</span>, <span class="va">status</span>, <span class="nu">2</span>) &lt; <span class="nu">1</span>)
+        <span class="kw">return</span> <span class="nu">0</span>;
+
+    <span class="kw">return</span> <span class="va">status</span>[<span class="nu">0</span>] == <span class="op">'0'</span>; <span class="cm">// '0' = đang nhấn (nối GND)</span>
+}
+
+<span class="cm">/* Tạo threads */</span>
+<span class="fn">pthread_create</span>(&amp;<span class="va">thread_wdt</span>, <span class="op">NULL</span>, <span class="fn">watchdog_task</span>, <span class="op">NULL</span>);
+<span class="fn">pthread_create</span>(&amp;<span class="va">thread_btn</span>, <span class="op">NULL</span>, <span class="fn">button_task</span>, <span class="op">NULL</span>);</div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 15: MUTEX                                 -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-card" id="slide-15">
+    <div class="slide-header"><h2 class="slide-title">Cơ chế đồng bộ hóa — <span class="accent">POSIX Mutex Lock</span></h2><span class="slide-num">15 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col">
+        <div class="col">
+            <div class="card danger">
+                <div class="card-title" style="color:var(--danger)"><span>⚠️</span> Mối đe dọa Race Condition</div>
+                <ul class="bl cross">
+                    <li>Nhiều luồng đồng thời đọc/ghi <span class="mono">is_ringing, confirmed, system_paused</span>.</li>
+                    <li>button_task sửa confirmed đúng lúc Main Thread so sánh giờ → dữ liệu nhiễu bất định.</li>
+                    <li>Hậu quả: bỏ sót chuông, còi kêu liên tục, LCD bị glitch.</li>
+                </ul>
+            </div>
+            <div class="code-block" style="flex:none;padding:13px 16px;">
+<span class="cm">// Khai báo mutex tĩnh — dùng chung toàn bộ app</span>
+<span class="st">pthread_mutex_t</span> <span class="va">lock</span> = <span class="op">PTHREAD_MUTEX_INITIALIZER</span>;
+
+<span class="cm">// Ví dụ: button_task khóa trước khi sửa biến</span>
+<span class="fn">pthread_mutex_lock</span>(&amp;<span class="va">lock</span>);
+<span class="va">is_ringing</span> = <span class="nu">0</span>;
+<span class="va">confirmed</span>  = <span class="nu">1</span>;
+<span class="fn">pthread_mutex_unlock</span>(&amp;<span class="va">lock</span>);</div>
+        </div>
+        <div class="col">
+            <div class="card success">
+                <div class="card-title" style="color:var(--success)"><span>✅</span> Giải pháp Mutex Lock</div>
+                <ul class="bl check">
+                    <li>Tại mọi thời điểm chỉ <strong>1 luồng</strong> nắm quyền truy cập Critical Section.</li>
+                    <li>Luồng khác bị block tại lock() cho đến khi unlock() được gọi.</li>
+                    <li>Bảo đảm tính nguyên tử cho mọi thao tác đọc-ghi biến trạng thái.</li>
+                </ul>
+            </div>
+            <div class="card">
+                <div class="card-title"><span>📊</span> Trình tự Mutex trong 3 threads</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:.75rem;line-height:1.9;color:var(--text);">
+                    Main:  lock() → check alarm → buzzer_on() → unlock()<br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↕ tranh chấp → mutex bảo vệ<br>
+                    Btn:   lock() → buzzer_off() → confirmed=1 → unlock()<br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br>
+                    WDT:   ← không truy cập biến chung ✓
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 16: CODE — increase_time() + alarm trigger -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-dark" id="slide-16">
+    <div class="slide-header"><h2 class="slide-title">Mã nguồn <span class="accent">increase_time()</span> &amp; vòng lặp kiểm tra alarm<span class="tag">smart_med_app.c</span></h2><span class="slide-num">16 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col">
+        <div class="col">
+            <div class="code-label">⏰ <span class="fname">increase_time()</span> — Đồng hồ mô phỏng tăng mỗi giây</div>
+            <div class="code-block" style="flex:1;">
+<span class="kw">void</span> <span class="fn">increase_time</span>(<span class="kw">void</span>) {
+    <span class="va">cur_sec</span>++;
+
+    <span class="kw">if</span> (<span class="va">cur_sec</span> &gt;= <span class="nu">60</span>) {
+        <span class="va">cur_sec</span> = <span class="nu">0</span>;
+        <span class="va">cur_min</span>++;
+    }
+    <span class="kw">if</span> (<span class="va">cur_min</span> &gt;= <span class="nu">60</span>) {
+        <span class="va">cur_min</span> = <span class="nu">0</span>;
+        <span class="va">cur_hour</span>++;
+    }
+    <span class="kw">if</span> (<span class="va">cur_hour</span> &gt;= <span class="nu">24</span>) {
+        <span class="va">cur_hour</span> = <span class="nu">0</span>;
+    }
+}
+
+<span class="cm">/* Hàm lcd_show: định dạng 32 byte rồi ghi ra LCD */</span>
+<span class="kw">void</span> <span class="fn">lcd_show</span>(<span class="kw">const char</span> *line1, <span class="kw">const char</span> *line2) {
+    <span class="kw">char</span> <span class="va">buf</span>[<span class="nu">40</span>];
+    <span class="fn">snprintf</span>(<span class="va">buf</span>, <span class="kw">sizeof</span>(<span class="va">buf</span>),
+             <span class="op">"%-16.16s%-16.16s"</span>, line1, line2);
+    <span class="fn">write</span>(<span class="va">fd_lcd</span>, <span class="va">buf</span>, <span class="nu">32</span>);
+}</div>
+        </div>
+        <div class="col">
+            <div class="code-label">🔔 Vòng lặp chính — So khớp giờ &amp; kích hoạt alarm</div>
+            <div class="code-block" style="flex:1;">
+<span class="cm">/* Trong main loop — chạy mỗi 1 giây */</span>
+<span class="kw">while</span> (<span class="nu">1</span>) {
+    <span class="fn">pthread_mutex_lock</span>(&amp;<span class="va">lock</span>);
+
+    <span class="cm">// Kiểm tra đến giờ uống thuốc</span>
+    <span class="kw">if</span> (<span class="va">cur_hour</span> == <span class="va">alarm_hour</span>  &amp;&amp;
+        <span class="va">cur_min</span>  == <span class="va">alarm_min</span>   &amp;&amp;
+        <span class="va">is_ringing</span> == <span class="nu">0</span>         &amp;&amp;
+        <span class="va">confirmed</span>  == <span class="nu">0</span>) {
+
+        <span class="va">is_ringing</span> = <span class="nu">1</span>;
+        <span class="fn">lcd_show</span>(<span class="op">"DEN GIO UONG"</span>, <span class="va">medicine</span>);
+        <span class="fn">buzzer_on</span>();  <span class="cm">// write(fd_buzzer, "1", 1)</span>
+    }
+
+    <span class="cm">// Hiển thị đồng hồ khi không reo</span>
+    <span class="kw">if</span> (!<span class="va">is_ringing</span>) {
+        <span class="fn">snprintf</span>(<span class="va">line1</span>, <span class="kw">sizeof</span>(<span class="va">line1</span>),
+                 <span class="op">"Now %02d:%02d:%02d"</span>,
+                 <span class="va">cur_hour</span>, <span class="va">cur_min</span>, <span class="va">cur_sec</span>);
+        <span class="fn">snprintf</span>(<span class="va">line2</span>, <span class="kw">sizeof</span>(<span class="va">line2</span>),
+                 <span class="op">"Hen %02d:%02d %s"</span>,
+                 <span class="va">alarm_hour</span>, <span class="va">alarm_min</span>, <span class="va">medicine</span>);
+        <span class="fn">lcd_show</span>(<span class="va">line1</span>, <span class="va">line2</span>);
+    }
+
+    <span class="fn">pthread_mutex_unlock</span>(&amp;<span class="va">lock</span>);
+    <span class="fn">sleep</span>(<span class="nu">1</span>);
+    <span class="fn">increase_time</span>();  <span class="cm">// Tăng đồng hồ</span>
+}</div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 17: CODE — input_next_schedule_30s()       -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-card" id="slide-17">
+    <div class="slide-header"><h2 class="slide-title">Mã nguồn <span class="accent">input_next_schedule_30s()</span> — Timeout select()<span class="tag">smart_med_app.c</span></h2><span class="slide-num">17 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col-code">
+        <div class="col">
+            <div class="code-label">⏱️ <span class="fname">input_next_schedule_30s()</span> — Non-blocking input với timeout 30 giây</div>
+            <div class="code-block" style="flex:1;">
+<span class="kw">int</span> <span class="fn">input_next_schedule_30s</span>(<span class="kw">void</span>) {
+    <span class="st">fd_set</span> <span class="va">readfds</span>;
+    <span class="st">struct timeval</span> <span class="va">timeout</span>;
+    <span class="kw">char</span> <span class="va">input</span>[<span class="nu">100</span>];
+    <span class="kw">int</span> <span class="va">new_h</span>, <span class="va">new_m</span>;
+    <span class="kw">char</span> <span class="va">new_med</span>[<span class="nu">32</span>];
+
+    <span class="fn">lcd_show</span>(<span class="op">"Nhap lich hen"</span>, <span class="op">"Trong 30 giay"</span>);
+
+    <span class="cm">// Thiết lập fd_set giám sát STDIN</span>
+    <span class="fn">FD_ZERO</span>(&amp;<span class="va">readfds</span>);
+    <span class="fn">FD_SET</span>(<span class="op">STDIN_FILENO</span>, &amp;<span class="va">readfds</span>);
+    <span class="va">timeout</span>.tv_sec  = <span class="nu">30</span>;
+    <span class="va">timeout</span>.tv_usec = <span class="nu">0</span>;
+
+    <span class="kw">int</span> <span class="va">ret</span> = <span class="fn">select</span>(<span class="op">STDIN_FILENO</span> + <span class="nu">1</span>,
+                     &amp;<span class="va">readfds</span>, <span class="op">NULL</span>, <span class="op">NULL</span>, &amp;<span class="va">timeout</span>);
+
+    <span class="kw">if</span> (<span class="va">ret</span> == <span class="nu">0</span>) {  <span class="cm">// Hết 30 giây → tạm dừng</span>
+        <span class="kw">return</span> <span class="nu">0</span>;
+    }
+
+    <span class="cm">// Đọc input: "09:30 Thuoc B"</span>
+    <span class="fn">fgets</span>(<span class="va">input</span>, <span class="kw">sizeof</span>(<span class="va">input</span>), <span class="va">stdin</span>);
+    <span class="kw">if</span> (<span class="fn">sscanf</span>(<span class="va">input</span>, <span class="op">"%d:%d %31[^\n]"</span>,
+               &amp;<span class="va">new_h</span>, &amp;<span class="va">new_m</span>, <span class="va">new_med</span>) &lt; <span class="nu">2</span>) <span class="kw">return</span> <span class="nu">0</span>;
+
+    <span class="fn">pthread_mutex_lock</span>(&amp;<span class="va">lock</span>);
+    <span class="va">alarm_hour</span> = <span class="va">new_h</span>;
+    <span class="va">alarm_min</span>  = <span class="va">new_m</span>;
+    <span class="fn">strncpy</span>(<span class="va">medicine</span>, <span class="va">new_med</span>, <span class="kw">sizeof</span>(<span class="va">medicine</span>) - <span class="nu">1</span>);
+    <span class="va">confirmed</span> = <span class="nu">0</span>;  <span class="va">is_ringing</span> = <span class="nu">0</span>;
+    <span class="va">system_paused</span> = <span class="nu">0</span>;
+    <span class="fn">pthread_mutex_unlock</span>(&amp;<span class="va">lock</span>);
+    <span class="kw">return</span> <span class="nu">1</span>;
+}</div>
+        </div>
+        <div class="col">
+            <div class="card">
+                <div class="card-title"><span>❓</span> Tại sao cần select() thay vì read()?</div>
+                <ul class="bl">
+                    <li><span class="mono">read(STDIN)</span> sẽ block mãi → Main Thread bị khoá → watchdog_task tiếp tục đá, nhưng logic đồng hồ bị dừng.</li>
+                    <li><span class="mono">select()</span> trả về sau <strong>30 giây</strong> nếu không có input → không block vĩnh viễn.</li>
+                    <li>Trong 30s chờ, watchdog_task vẫn tự đá ở thread riêng → an toàn.</li>
+                </ul>
+            </div>
+            <div class="state-list" style="margin-top:0;">
+                <div class="state-item"><div class="state-icon">✅</div><div><div class="state-name">select() trả về > 0</div><div class="state-desc">Có dữ liệu STDIN → đọc lịch mới, cập nhật alarm</div></div></div>
+                <div class="state-item"><div class="state-icon">⏸️</div><div><div class="state-name">select() trả về 0</div><div class="state-desc">Hết 30s → system_paused=1, LCD="HE THONG / TAM DUNG"</div></div></div>
+                <div class="state-item"><div class="state-icon">🔄</div><div><div class="state-name">Nút 2 bấm</div><div class="state-desc">button_task: system_paused=0 → request_next_schedule=1 → gọi lại 30s</div></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 18: ĐÓNG GÓI & SYSTEMD                    -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-dark" id="slide-18">
+    <div class="slide-header"><h2 class="slide-title">Đóng gói hệ thống — <span class="accent">load_drivers.sh</span> &amp; <span class="accent">systemd</span></h2><span class="slide-num">18 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col">
+        <div class="col">
+            <div class="card">
+                <div class="card-title"><span>📜</span> Script load_drivers.sh — 4 bước</div>
+                <div class="state-list">
+                    <div class="state-item"><div class="state-icon">1️⃣</div><div><div class="state-name">insmod *.ko</div><div class="state-desc">Nạp 4 module nhị phân kernel vào hệ điều hành</div></div></div>
+                    <div class="state-item"><div class="state-icon">2️⃣</div><div><div class="state-name">Đọc /proc/devices</div><div class="state-desc">Bóc tách major number động được cấp từ Linux</div></div></div>
+                    <div class="state-item"><div class="state-icon">3️⃣</div><div><div class="state-name">mknod /dev/smart_med_*</div><div class="state-desc">Tạo file thiết bị ảo loại 'c' (character device)</div></div></div>
+                    <div class="state-item"><div class="state-icon">4️⃣</div><div><div class="state-name">chmod 666</div><div class="state-desc">Cấp quyền đọc/ghi cho user thông thường</div></div></div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card hl">
+                <div class="card-title"><span>⚙️</span> smart-med.service (systemd)</div>
+                <div class="code-block" style="flex:none;padding:12px 15px;font-size:.76rem;margin-bottom:10px;">
+[Unit]
+After=network.target
+
+[Service]
+ExecStart=<span class="va">/home/debian/smart_med/smart_med_app</span>
+Restart=<span class="op">always</span>       <span class="cm"># Tự khởi lại khi crash</span>
+RestartSec=<span class="nu">3</span>
+
+[Install]
+WantedBy=<span class="op">multi-user.target</span>  <span class="cm"># Auto-start khi boot</span></div>
+                <ul class="bl check" style="font-size:.78rem;">
+                    <li><strong>Restart=always:</strong> systemd phát hiện crash và tự restart.</li>
+                    <li><strong>2 lớp bảo vệ:</strong> systemd restart app + WDT reset CPU phần cứng.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 19: HẠN CHẾ & PHÁT TRIỂN                  -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide bg-card" id="slide-19">
+    <div class="slide-header"><h2 class="slide-title">Hạn chế hiện tại &amp; <span class="accent">Hướng phát triển</span></h2><span class="slide-num">19 / 20</span></div>
+    <div class="divider"></div>
+    <div class="two-col">
+        <div class="col">
+            <div class="card danger">
+                <div class="card-title" style="color:#f87171"><span>⚡</span> Hạn chế trong phiên bản hiện tại</div>
+                <ul class="bl cross">
+                    <li>Thời gian nhập thủ công — chưa đồng bộ RTC DS3231 hoặc NTP.</li>
+                    <li>Chưa lưu lịch hẹn ra file — mất điện phải nhập lại từ đầu.</li>
+                    <li>uart_send() đã khai báo nhưng chưa triển khai thực tế (hàm rỗng).</li>
+                    <li>register_chrdev() cấp major number động → cần script tạo /dev thủ công.</li>
+                    <li>Chỉ quản lý 1 lịch hẹn tại 1 thời điểm.</li>
+                </ul>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card success">
+                <div class="card-title" style="color:#34d399"><span>🚀</span> Hướng phát triển tương lai</div>
+                <ul class="bl check">
+                    <li>Tích hợp RTC DS3231 hoặc đồng bộ NTP qua WiFi/LAN.</li>
+                    <li>Lưu danh sách nhiều lịch uống thuốc vào SQLite cục bộ.</li>
+                    <li>Triển khai UART/MQTT gửi SMS cảnh báo đến người thân.</li>
+                    <li>Dùng class_create() & device_create() để tự tạo node /dev — không cần script.</li>
+                    <li>Thêm màn hình OLED + giao diện web quản lý lịch từ điện thoại.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SLIDE 20: KẾT LUẬN                              -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="slide concl-slide" id="slide-20">
+    <div class="slide-header"><h2 class="slide-title">Kết luận <span class="accent">&amp; Cảm ơn</span></h2><span class="slide-num">20 / 20</span></div>
+    <div class="divider"></div>
+    <div style="display:flex;flex-direction:column;gap:11px;flex:1;">
+        <div class="concl-point"><div class="concl-check">✅</div><div class="concl-text"><strong style="color:var(--teal-light)">4 Character Device Drivers</strong> tự phát triển từ đầu — btn_read/btn_init, buz_write/buz_init, lcd_write/lcd_send/lcd_pulse, wdt_write/wdt_init — giao tiếp trực tiếp thanh ghi GPIO1, I2C Bus 2 và WDT1 trên AM335x.</div></div>
+        <div class="concl-point"><div class="concl-check">✅</div><div class="concl-text"><strong style="color:var(--teal-light)">3 POSIX Threads</strong> (Main, button_task, watchdog_task) với mutex đồng bộ — phản hồi nhanh 100ms, watchdog kick định kỳ 5s, timeout select() an toàn 30 giây (input_next_schedule_30s).</div></div>
+        <div class="concl-point"><div class="concl-check">✅</div><div class="concl-text"><strong style="color:var(--teal-light)">Hệ thống hoạt động 24/7</strong> nhờ systemd Restart=always kết hợp WDT hardware AM335x — 2 lớp bảo vệ đảm bảo thiết bị y tế không bao giờ bị đứng vĩnh viễn.</div></div>
+        <div class="concl-point"><div class="concl-check">✅</div><div class="concl-text"><strong style="color:var(--teal-light)">Toàn bộ kết quả</strong> là sản phẩm tự nghiên cứu và triển khai thực tế của nhóm trên BeagleBone Black chạy Embedded Linux.</div></div>
+    </div>
+    <div class="concl-footer">
+        <div class="concl-thanks">🙏 XIN TRÂN TRỌNG CẢM ƠN!</div>
+        <div class="concl-credit">Cảm ơn <strong>ThS. Lương Công Duẩn</strong> đã tận tình hướng dẫn về Embedded Linux, Character Device Drivers và POSIX Threads.</div>
+        <div style="margin-top:7px;font-size:.73rem;color:var(--gray);">Nhóm 07 — D22DTMT01 &nbsp;|&nbsp; Nguyễn Tuấn Khanh &nbsp;•&nbsp; Nguyễn Đăng Cường &nbsp;•&nbsp; Vũ Minh Chiến &nbsp;•&nbsp; Kiều Minh Phúc</div>
+    </div>
+</div>
+
+</div><!-- /slides-wrap -->
+
+<div class="progress"><div class="progress-bar" id="progressBar" style="width:5%"></div></div>
+<div class="hint"><kbd>←</kbd> Trước &nbsp;<kbd>→</kbd> Tiếp &nbsp;<kbd>Space</kbd> Tiếp theo</div>
+
+<script>
+    const TOTAL = 20;
+    let cur = 1;
+    function changeSlide(dir) {
+        const next = cur + dir;
+        if (next < 1 || next > TOTAL) return;
+        document.getElementById(`slide-${cur}`).classList.remove('active');
+        cur = next;
+        document.getElementById(`slide-${cur}`).classList.add('active');
+        document.getElementById('curNum').textContent = cur;
+        document.getElementById('slideTag').textContent = `SLIDE ${String(cur).padStart(2,'0')} / ${TOTAL}`;
+        document.getElementById('progressBar').style.width = `${(cur / TOTAL) * 100}%`;
+        document.getElementById('btnPrev').disabled = cur === 1;
+        document.getElementById('btnNext').disabled = cur === TOTAL;
+    }
+    document.addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); changeSlide(1); }
+        if (e.key === 'ArrowLeft') changeSlide(-1);
+    });
+    document.getElementById('btnPrev').disabled = true;
+</script>
+</body>
+</html>
